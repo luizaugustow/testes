@@ -1,0 +1,967 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard - Orçamento Pessoal</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            color: #333;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+            color: white;
+        }
+
+        .header h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+
+        .header p {
+            font-size: 1.1rem;
+            opacity: 0.9;
+        }
+
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .card {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 16px;
+            padding: 24px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+
+        .card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 12px 40px rgba(0, 0, 0, 0.15);
+        }
+
+        .card-title {
+            font-size: 1.2rem;
+            font-weight: 600;
+            margin-bottom: 16px;
+            color: #2d3748;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .metric {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px 0;
+            border-bottom: 1px solid #e2e8f0;
+        }
+
+        .metric:last-child {
+            border-bottom: none;
+        }
+
+        .metric-label {
+            font-weight: 500;
+            color: #4a5568;
+        }
+
+        .metric-value {
+            font-weight: 700;
+            font-size: 1.1rem;
+        }
+
+        .positive { color: #38a169; }
+        .negative { color: #e53e3e; }
+        .neutral { color: #2d3748; }
+
+        .chart-container {
+            position: relative;
+            height: 300px;
+            margin-top: 16px;
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 8px;
+            background-color: #e2e8f0;
+            border-radius: 4px;
+            overflow: hidden;
+            margin-top: 8px;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #667eea, #764ba2);
+            border-radius: 4px;
+            transition: width 0.3s ease;
+        }
+
+        .accounts-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 12px;
+            margin-top: 16px;
+        }
+
+        .account-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px 16px;
+            background: rgba(102, 126, 234, 0.1);
+            border-radius: 8px;
+            border-left: 4px solid #667eea;
+        }
+
+        .account-name {
+            font-weight: 500;
+            color: #2d3748;
+            font-size: 0.9rem;
+        }
+
+        .account-balance {
+            font-weight: 700;
+            color: #2d3748;
+        }
+
+        .transactions-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 16px;
+            font-size: 0.9rem;
+        }
+
+        .transactions-table th,
+        .transactions-table td {
+            text-align: left;
+            padding: 12px 8px;
+            border-bottom: 1px solid #e2e8f0;
+        }
+
+        .transactions-table th {
+            background-color: #f7fafc;
+            font-weight: 600;
+            color: #2d3748;
+        }
+
+        .transactions-table tr:hover {
+            background-color: #f7fafc;
+        }
+
+        .category-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 8px 0;
+            border-bottom: 1px solid #e2e8f0;
+        }
+
+        .category-item:last-child {
+            border-bottom: none;
+        }
+
+        .category-bar {
+            flex: 1;
+            height: 6px;
+            background-color: #e2e8f0;
+            border-radius: 3px;
+            margin: 0 12px;
+            overflow: hidden;
+        }
+
+        .category-fill {
+            height: 100%;
+            border-radius: 3px;
+            transition: width 0.3s ease;
+        }
+
+        .date-input {
+            width: 100%;
+            padding: 12px 16px;
+            border: 2px solid #e2e8f0;
+            border-radius: 8px;
+            font-size: 14px;
+            background-color: white;
+            transition: border-color 0.3s ease, box-shadow 0.3s ease;
+        }
+
+        .date-input:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        .filter-button {
+            width: 100%;
+            padding: 12px 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-weight: 600;
+            font-size: 14px;
+            cursor: pointer;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .filter-button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.3);
+        }
+
+        .filter-button:active {
+            transform: translateY(0);
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                padding: 16px;
+            }
+            
+            .header h1 {
+                font-size: 2rem;
+            }
+            
+            .dashboard-grid {
+                grid-template-columns: 1fr;
+                gap: 16px;
+            }
+            
+            .card {
+                padding: 20px;
+            }
+        }
+
+        .icon {
+            width: 24px;
+            height: 24px;
+            opacity: 0.8;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>💰 Dashboard Financeiro</h1>
+            <p>Controle completo do seu orçamento pessoal</p>
+        </div>
+
+        <!-- Filtros de Data -->
+        <div class="card" style="margin-bottom: 20px;">
+            <h3 class="card-title">
+                <span>📅</span> Filtros de Data
+            </h3>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; align-items: end;">
+                <div>
+                    <label for="date-from" style="display: block; font-weight: 500; margin-bottom: 8px; color: #4a5568;">Data Inicial:</label>
+                    <input type="date" id="date-from" class="date-input" value="2025-01-01">
+                </div>
+                <div>
+                    <label for="date-to" style="display: block; font-weight: 500; margin-bottom: 8px; color: #4a5568;">Data Final:</label>
+                    <input type="date" id="date-to" class="date-input" value="2025-01-31">
+                </div>
+                <div>
+                    <label style="display: block; font-weight: 500; margin-bottom: 8px; color: #4a5568;">Período Rápido:</label>
+                    <select id="quick-period" class="date-input">
+                        <option value="custom">Personalizado</option>
+                        <option value="current-month" selected>Mês Atual</option>
+                        <option value="last-month">Mês Passado</option>
+                        <option value="current-year">Ano Atual</option>
+                        <option value="last-30-days">Últimos 30 dias</option>
+                        <option value="last-90-days">Últimos 90 dias</option>
+                        <option value="all-time">Todo o período</option>
+                    </select>
+                </div>
+                <div>
+                    <button id="apply-filter" class="filter-button">
+                        🔍 Aplicar Filtro
+                    </button>
+                </div>
+            </div>
+            <div style="margin-top: 12px; padding: 12px; background-color: #f7fafc; border-radius: 8px; border-left: 4px solid #667eea;">
+                <span style="font-weight: 500; color: #2d3748;">Período Selecionado:</span>
+                <span id="selected-period" style="color: #4a5568;">Janeiro 2025</span>
+            </div>
+        </div>
+
+        <div class="dashboard-grid">
+            <!-- Resumo Financeiro -->
+            <div class="card">
+                <h3 class="card-title">
+                    <span>📊</span> Resumo Geral
+                </h3>
+                <div class="metric">
+                    <span class="metric-label">Patrimônio Total</span>
+                    <span class="metric-value positive" id="total-assets">R$ 0,00</span>
+                </div>
+                <div class="metric">
+                    <span class="metric-label">Receitas (Jan/2025)</span>
+                    <span class="metric-value positive" id="monthly-income">R$ 0,00</span>
+                </div>
+                <div class="metric">
+                    <span class="metric-label">Despesas (Jan/2025)</span>
+                    <span class="metric-value negative" id="monthly-expenses">R$ 0,00</span>
+                </div>
+                <div class="metric">
+                    <span class="metric-label">Saldo do Mês</span>
+                    <span class="metric-value" id="monthly-balance">R$ 0,00</span>
+                </div>
+            </div>
+
+            <!-- Contas Bancárias -->
+            <div class="card">
+                <h3 class="card-title">
+                    <span>🏦</span> Contas Bancárias
+                </h3>
+                <div id="accounts-list" class="accounts-grid">
+                    <!-- Contas serão inseridas aqui -->
+                </div>
+            </div>
+
+            <!-- Investimentos -->
+            <div class="card">
+                <h3 class="card-title">
+                    <span>📈</span> Investimentos
+                </h3>
+                <div class="metric">
+                    <span class="metric-label">Total Investido</span>
+                    <span class="metric-value positive" id="total-investments">R$ 0,00</span>
+                </div>
+                <div id="investments-list">
+                    <!-- Investimentos serão inseridos aqui -->
+                </div>
+            </div>
+
+            <!-- Gráfico de Receitas vs Despesas -->
+            <div class="card">
+                <h3 class="card-title">
+                    <span>📊</span> Receitas vs Despesas
+                </h3>
+                <div class="chart-container">
+                    <canvas id="incomeExpenseChart"></canvas>
+                </div>
+            </div>
+
+            <!-- Categorias de Gastos -->
+            <div class="card">
+                <h3 class="card-title">
+                    <span>🏷️</span> Gastos por Categoria
+                </h3>
+                <div class="chart-container">
+                    <canvas id="categoriesChart"></canvas>
+                </div>
+            </div>
+
+            <!-- Evolução Patrimonial -->
+            <div class="card">
+                <h3 class="card-title">
+                    <span>💎</span> Distribuição do Patrimônio
+                </h3>
+                <div class="chart-container">
+                    <canvas id="assetsChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- Últimas Transações -->
+        <div class="card">
+            <h3 class="card-title">
+                <span>📋</span> Últimas Transações
+            </h3>
+            <div style="overflow-x: auto;">
+                <table class="transactions-table" id="transactions-table">
+                    <thead>
+                        <tr>
+                            <th>Data</th>
+                            <th>Descrição</th>
+                            <th>Categoria</th>
+                            <th>Conta</th>
+                            <th>Valor</th>
+                        </tr>
+                    </thead>
+                    <tbody id="transactions-body">
+                        <!-- Transações serão inseridas aqui -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Dados da planilha
+        const rawData = [
+            ['31/12/2024', 'Saldo 31/12/24', 'Carteira', 'Outros', 'Quitado', '', 0],
+            ['31/12/2024', 'Saldo 31/12/24', 'Sicoob', 'Outros', 'Quitado', '', 4.55],
+            ['31/12/2024', 'Saldo 31/12/24', 'Sicredi', 'Outros', 'Quitado', '', 51.03],
+            ['31/12/2024', 'Saldo 31/12/24', 'Banco Inter', 'Outros', 'Quitado', '', 504],
+            ['31/12/2024', 'Saldo 31/12/24', 'NuConta', 'Outros', 'Quitado', '', 1666.02],
+            ['31/12/2024', 'Saldo 31/12/24', 'C6', 'Outros', 'Quitado', '', 4290.24],
+            ['31/12/2024', 'Saldo 31/12/24', 'Caixa Economica', 'Outros', 'Quitado', '', 0],
+            ['31/12/2024', 'Saldo 31/12/24', 'XP', 'Outros', 'Quitado', '', 0],
+            ['31/12/2024', 'Saldo 31/12/24', 'Cartão Nubank', 'Outros', 'Quitado', '', 0],
+            ['31/12/2024', 'Saldo 31/12/24', 'Cartão C6', 'Outros', 'Quitado', '', 0],
+            ['31/12/2024', 'Saldo 31/12/24', 'Cartão XP', 'Outros', 'Quitado', '', 0],
+            ['31/12/2024', 'Saldo 31/12/24', 'Vale Refeição', 'Outros', 'Quitado', '', 946],
+            ['31/12/2024', 'Saldo 31/12/24', 'Vale Alimentação', 'Outros', 'Quitado', '', 1892.27],
+            ['31/12/2024', 'Saldo 31/12/24', 'VGBL Banco do Brasil', 'Outros', 'Quitado', '', 116.38],
+            ['31/12/2024', 'Saldo 31/12/24', 'PGBL Banco do Brasil', 'Outros', 'Quitado', '', 2244.78],
+            ['31/12/2024', 'Saldo 31/12/24', 'VGBL CVP', 'Outros', 'Quitado', '', 56512.13],
+            ['31/12/2024', 'Saldo 31/12/24', 'PGBL CVP', 'Outros', 'Quitado', '', 58357.38],
+            ['31/12/2024', 'Saldo 31/12/24', 'Sicoobprevi', 'Outros', 'Quitado', '', 14531.31],
+            ['31/12/2024', 'Saldo 31/12/24', 'INV TD IPCA', 'Outros', 'Quitado', '', 0],
+            ['31/12/2024', 'Saldo 31/12/24', 'INV FGTS', 'Outros', 'Quitado', '', 7239.78],
+            ['31/12/2024', 'Saldo 31/12/24', 'INV Cota Capital Sicoob', 'Outros', 'Quitado', '', 2834.44],
+            ['31/12/2024', 'Saldo 31/12/24', 'INV CDB Inter', 'Outros', 'Quitado', '', 0],
+            ['31/12/2024', 'Saldo 31/12/24', 'INV Nuconta', 'Outros', 'Quitado', '', 0],
+            ['31/12/2024', 'Saldo 31/12/24', 'INV CDB C6', 'Outros', 'Quitado', '', 4018],
+            ['31/12/2024', 'Saldo 31/12/24', 'INV Renda Variável', 'Outros', 'Quitado', '', 386.79],
+            ['31/12/2024', 'Saldo 31/12/24', 'INV XP', 'Outros', 'Quitado', '', 0],
+            ['31/12/2024', 'Saldo 31/12/24', 'INV Portocap', 'Outros', 'Quitado', '', 0],
+            ['31/12/2024', 'Saldo 31/12/24', 'Splitwise', 'Outros', 'Quitado', '', 1429.28],
+            ['01/01/2025', 'Pagamento de fatura xp', 'C6', 'Transferência', 'Quitado', '', -4086.92],
+            ['01/01/2025', 'Gilda - Quitação Splitwise (parte da gilda)', 'NuConta', 'Transferência', 'Quitado', '', 1300],
+            ['01/01/2025', 'Transferência Nu > XP', 'NuConta', 'Transferência', 'Quitado', '', -2966.02],
+            ['01/01/2025', 'Alessandra - Presentes CVP', 'NuConta', 'Presentes', 'Quitado', '', 43.3],
+            ['01/01/2025', 'Suellen - Presentes CVP', 'NuConta', 'Presentes', 'Quitado', '', 112.01],
+            ['01/01/2025', 'Padoca', 'Vale Alimentação', 'Alimentação', 'Quitado', '', -55.38],
+            ['01/01/2025', 'Gilda - Quitação Splitwise (parte da gilda)', 'Splitwise', 'Transferência', 'Quitado', '', -1300],
+            ['02/01/2025', 'Previdência Cecilia #mensal', 'C6', 'Presentes', 'Quitado', 'F', -40],
+            ['03/01/2025', 'Transferência Inter > C6', 'C6', 'Transferência', 'Quitado', '', 504],
+            ['03/01/2025', 'Transferência Inter > C6', 'Banco Inter', 'Transferência', 'Quitado', '', -504],
+            ['03/01/2025', 'Transferência Nu > C6', 'C6', 'Transferência', 'Quitado', '', 150.31],
+            ['03/01/2025', 'Transferência Nu > C6', 'NuConta', 'Transferência', 'Quitado', '', -150.31],
+            ['03/01/2025', 'Lucas - Lanche', 'NuConta', 'Alimentação', 'Quitado', '', -5],
+            ['03/01/2025', 'AirBNB Serra Negra (parte da gilda)', 'Splitwise', 'Viagens', 'Quitado', '', 312.38],
+            ['05/01/2025', 'Tenda 05/01', 'Vale Alimentação', 'Supermercado', 'Quitado', '', -434.85],
+            ['05/01/2025', 'Tenda 05/01 (parte da gilda)', 'Splitwise', 'Supermercado', 'Quitado', '', 144.85],
+            ['06/01/2025', 'INV TD IPCA', 'C6', 'Investimentos', 'Quitado', '', -500.07],
+            ['06/01/2025', 'INV TD IPCA', 'INV TD IPCA', 'Investimentos', 'Quitado', '', 500.07],
+            ['09/01/2025', 'Amanda - Presentes CVP', 'NuConta', 'Presentes', 'Quitado', '', 112.05],
+            ['10/01/2025', 'Maurício Knorst - Spotify', 'NuConta', 'Assinaturas', 'Quitado', '', 7],
+            ['10/01/2025', 'Depósito FGTS', 'INV FGTS', 'Investimentos', 'Quitado', '', 1515.83],
+            ['10/01/2025', 'Rendimentos FGTS', 'INV FGTS', 'Rendimentos', 'Quitado', '', 23.79],
+            ['12/01/2025', 'Carrefour 12/01', 'Vale Alimentação', 'Supermercado', 'Quitado', '', -137.54],
+            ['12/01/2025', 'Carrefour 12/01 (parte da gilda)', 'Splitwise', 'Supermercado', 'Quitado', '', 45.85],
+            ['13/01/2025', 'INV TD IPCA', 'INV TD IPCA', 'Investimentos', 'Quitado', '', 109.62],
+            ['13/01/2025', 'INV TD IPCA', 'NuConta', 'Investimentos', 'Quitado', '', -109.62],
+            ['13/01/2025', 'Cashback Cartão XP', 'Cartão XP', 'Tarifas e juros', 'Quitado', '', 70.77],
+            ['13/01/2025', 'Cashback Cartão XP (reinvestir em TD)', 'Cartão XP', 'Investimentos', 'Quitado', '', -70.77],
+            ['13/01/2025', 'Cashback Cartão XP (reinvestir em TD)', 'INV TD IPCA', 'Investimentos', 'Quitado', '', 70.77],
+            ['15/01/2025', 'Almoço OHG', 'C6', 'Alimentação', 'Quitado', '', -40],
+            ['15/01/2025', 'Transferência Inter > C6', 'C6', 'Transferência', 'Quitado', '', 4800],
+            ['15/01/2025', 'Transferência Inter > C6', 'Banco Inter', 'Transferência', 'Quitado', '', -4800],
+            ['15/01/2025', 'Parcela Laguna CEF #mensal', 'C6', 'Laguna', 'Quitado', 'F', -1436.87],
+            ['15/01/2025', 'Enel Eletropaulo Laguna - #mensal', 'C6', 'Casa', 'Quitado', 'F', -77.42],
+            ['15/01/2025', 'Macaquinho OHGloria', 'C6', 'Esportes', 'Quitado', '', -699],
+            ['15/01/2025', 'Salário CVP #mensal', 'Banco Inter', 'Salário', 'Quitado', 'F', 4800],
+            ['15/01/2025', 'Alimentação - Ajuste', 'Vale Refeição', 'Alimentação', 'Quitado', '', -946],
+            ['16/01/2025', 'Emprestei Gilda', 'C6', 'Outros', 'Quitado', '', -300],
+            ['16/01/2025', 'Emprestei Gilda (parte da gilda)', 'Splitwise', 'Outros', 'Quitado', '', 300],
+            ['17/01/2025', 'Tomada Serra Negra', 'C6', 'Móveis e eletrônicos', 'Quitado', '', -17.96],
+            ['17/01/2025', 'Dividendos CXSEG', 'C6', 'Transferência', 'Quitado', '', 7.79],
+            ['17/01/2025', 'Dividendos CXSEG', 'INV Renda Variável', 'Transferência', 'Quitado', '', -7.79],
+            ['17/01/2025', 'Dividendos CXSEG', 'INV Renda Variável', 'Rendimentos', 'Quitado', '', 7.79],
+            ['17/01/2025', 'Nem sei', 'C6', 'Outros', 'Quitado', '', -2.06],
+            ['17/01/2025', 'Condomínio Laguna - #mensal', 'C6', 'Casa', 'Quitado', 'F', -426.2],
+            ['17/01/2025', 'Mercado Serra Negra', 'Vale Alimentação', 'Supermercado', 'Quitado', '', -196.75],
+            ['20/01/2025', 'Origens + Empório 20/01', 'Vale Alimentação', 'Supermercado', 'Quitado', '', -222.99],
+            ['20/01/2025', 'Origens + Empório 20/01 (parte da gilda)', 'Splitwise', 'Supermercado', 'Quitado', '', 74.33],
+            ['24/01/2025', 'Mercadinho quase-visita tiago e samara', 'Vale Alimentação', 'Supermercado', 'Quitado', '', -225.42],
+            ['24/01/2025', 'Mercadinho quase-visita tiago e samara (parte da gilda)', 'Splitwise', 'Supermercado', 'Quitado', '', 75.14],
+            ['25/01/2025', 'Gislaine - Regressaum CVP', 'NuConta', 'Bares e Festas', 'Quitado', '', 50.13],
+            ['27/01/2025', 'Ajuste 27/01', 'Vale Alimentação', 'Supermercado', 'Quitado', '', -129.61],
+            ['27/01/2025', 'Edinéia - Faxina Laguna #mensal', 'C6', 'Casa', 'Quitado', 'F', -160],
+            ['27/01/2025', '30/11 - Oba Hortifruti (parte da gilda)', 'Splitwise', 'Supermercado', 'Quitado', '', -147.95],
+            ['27/01/2025', '30/11-Wellhub (parte da gilda)', 'Splitwise', 'Esportes', 'Quitado', 'F', -346.6],
+            ['27/01/2025', '02/12 - Piadina no Shopping (parte da gilda)', 'Splitwise', 'Alimentação', 'Quitado', '', -50.5],
+            ['28/01/2025', 'Mercadinho Laguna', 'C6', 'Supermercado', 'Quitado', '', -12.98],
+            ['28/01/2025', 'Inscrição Corrida Sicoob', 'C6', 'Esportes', 'Quitado', '', -67],
+            ['29/01/2025', '07/12 - Feira do Flamingo (parte da gilda)', 'Splitwise', 'Supermercado', 'Quitado', '', -48.67],
+            ['29/01/2025', '08/12 Tutti Pizza (parte da gilda)', 'Splitwise', 'Alimentação', 'Quitado', '', -34.5],
+            ['29/01/2025', '11/12 Mercado PDA (parte da gilda)', 'Splitwise', 'Supermercado', 'Quitado', '', -98.79],
+            ['29/01/2025', '13/12 Feira (parte da gilda)', 'Splitwise', 'Supermercado', 'Quitado', '', -44],
+            ['29/01/2025', 'Humberto Rodrigues - Venda de alguma coisa que não lembro', 'NuConta', 'Outros', 'Quitado', '', 75],
+            ['29/01/2025', 'Pagamento Fatura XP', 'NuConta', 'Transferência', 'Quitado', '', -166.55],
+            ['29/01/2025', 'Pagamento Fatura XP', 'Cartão Nubank', 'Transferência', 'Quitado', '', 166.55],
+            ['30/01/2025', 'Vale Refeição - Caixa Vida e Previdência', 'Vale Refeição', 'Salário', 'Quitado', '', 946],
+            ['30/01/2025', 'Vale Alimentação - Caixa Vida e Previdência #mensal', 'Vale Alimentação', 'Salário', 'Quitado', 'F', 731],
+            ['30/01/2025', 'Coroas Dentárias 10/12', 'Cartão C6', 'Saúde', 'Quitado', '', -233.33],
+            ['30/01/2025', 'Latam Passagens Anivesário Cecilia 6/10', 'Cartão XP', 'Viagens', 'Quitado', '', -142.07],
+            ['30/01/2025', 'Challenge Floripa 5/8', 'Cartão XP', 'Esportes', 'Quitado', '', -81.25],
+            ['30/01/2025', 'Office 365 4/8', 'Cartão XP', 'Assinaturas', 'Quitado', '', -20.37]
+        ];
+
+        // Variáveis globais para filtros
+        let currentDateFrom = '2024-12-31';
+        let currentDateTo = '2025-01-31';
+        let currentCharts = {};
+
+        function parseDate(dateStr) {
+            // Verificar se a data está no formato DD/MM/YYYY
+            if (dateStr && dateStr.includes('/')) {
+                const [day, month, year] = dateStr.split('/');
+                return new Date(parseInt(year), parseInt(month) - 1, parseInt(day));
+            }
+            return new Date(dateStr);
+        }
+
+        function formatDateForInput(date) {
+            return date.toISOString().split('T')[0];
+        }
+
+        function isDateInRange(dateStr, fromDate, toDate) {
+            try {
+                const date = parseDate(dateStr);
+                const from = new Date(fromDate);
+                const to = new Date(toDate);
+                
+                // Adicionar logs para debug
+                console.log('Checking date:', dateStr, 'Parsed:', date, 'Range:', from, 'to', to);
+                
+                return date >= from && date <= to;
+            } catch (error) {
+                console.error('Error parsing date:', dateStr, error);
+                return false;
+            }
+        }
+
+        function updateSelectedPeriod() {
+            const fromDate = new Date(currentDateFrom);
+            const toDate = new Date(currentDateTo);
+            const formatter = new Intl.DateTimeFormat('pt-BR', { 
+                year: 'numeric', 
+                month: 'long',
+                day: 'numeric'
+            });
+            
+            document.getElementById('selected-period').textContent = 
+                `${formatter.format(fromDate)} até ${formatter.format(toDate)}`;
+        }
+
+        function setupDateFilters() {
+            const dateFromInput = document.getElementById('date-from');
+            const dateToInput = document.getElementById('date-to');
+            const quickPeriodSelect = document.getElementById('quick-period');
+            const applyFilterBtn = document.getElementById('apply-filter');
+
+            // Configurar valores iniciais
+            dateFromInput.value = '2025-01-01';
+            dateToInput.value = '2025-01-31';
+            currentDateFrom = '2025-01-01';
+            currentDateTo = '2025-01-31';
+            updateSelectedPeriod();
+
+            // Handler para período rápido
+            quickPeriodSelect.addEventListener('change', function() {
+                const today = new Date();
+                let fromDate, toDate;
+
+                switch (this.value) {
+                    case 'current-month':
+                        fromDate = new Date(today.getFullYear(), today.getMonth(), 1);
+                        toDate = new Date(today.getFullYear(), today.getMonth() + 1, 0);
+                        break;
+                    case 'last-month':
+                        fromDate = new Date(today.getFullYear(), today.getMonth() - 1, 1);
+                        toDate = new Date(today.getFullYear(), today.getMonth(), 0);
+                        break;
+                    case 'current-year':
+                        fromDate = new Date(today.getFullYear(), 0, 1);
+                        toDate = new Date(today.getFullYear(), 11, 31);
+                        break;
+                    case 'last-30-days':
+                        fromDate = new Date(today.getTime() - 30 * 24 * 60 * 60 * 1000);
+                        toDate = today;
+                        break;
+                    case 'last-90-days':
+                        fromDate = new Date(today.getTime() - 90 * 24 * 60 * 60 * 1000);
+                        toDate = today;
+                        break;
+                    case 'all-time':
+                        fromDate = new Date('2024-12-31');
+                        toDate = today;
+                        break;
+                    default: // custom
+                        return;
+                }
+
+                dateFromInput.value = formatDateForInput(fromDate);
+                dateToInput.value = formatDateForInput(toDate);
+            });
+
+            // Handler para aplicar filtro
+            applyFilterBtn.addEventListener('click', function() {
+                currentDateFrom = dateFromInput.value;
+                currentDateTo = dateToInput.value;
+                
+                if (currentDateFrom > currentDateTo) {
+                    alert('A data inicial não pode ser posterior à data final!');
+                    return;
+                }
+
+                updateSelectedPeriod();
+                updateDashboard();
+                
+                // Feedback visual
+                this.style.background = 'linear-gradient(135deg, #38a169 0%, #48bb78 100%)';
+                this.textContent = '✅ Filtro Aplicado';
+                setTimeout(() => {
+                    this.style.background = 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)';
+                    this.textContent = '🔍 Aplicar Filtro';
+                }, 1500);
+            });
+
+            // Resetar para custom quando as datas são alteradas manualmente
+            dateFromInput.addEventListener('change', () => quickPeriodSelect.value = 'custom');
+            dateToInput.addEventListener('change', () => quickPeriodSelect.value = 'custom');
+        }
+            return new Intl.NumberFormat('pt-BR', {
+                style: 'currency',
+                currency: 'BRL'
+            }).format(Math.abs(value));
+        }
+
+        function calculateMetrics() {
+            let totalAssets = 0;
+            let monthlyIncome = 0;
+            let monthlyExpenses = 0;
+            let accounts = {};
+            let investments = {};
+            let categories = {};
+
+            // Classificar contas por tipo
+            const accountTypes = {
+                banking: ['Sicoob', 'Sicredi', 'Banco Inter', 'NuConta', 'C6', 'Caixa Economica', 'XP', 'Carteira'],
+                cards: ['Cartão Nubank', 'Cartão C6', 'Cartão XP'],
+                benefits: ['Vale Refeição', 'Vale Alimentação'],
+                investments: ['VGBL Banco do Brasil', 'PGBL Banco do Brasil', 'VGBL CVP', 'PGBL CVP', 
+                            'Sicoobprevi', 'INV TD IPCA', 'INV FGTS', 'INV Cota Capital Sicoob', 
+                            'INV CDB Inter', 'INV Nuconta', 'INV CDB C6', 'INV Renda Variável', 
+                            'INV XP', 'INV Portocap'],
+                other: ['Splitwise']
+            };
+
+            console.log('Processing', rawData.length, 'transactions');
+            console.log('Date range:', currentDateFrom, 'to', currentDateTo);
+
+            rawData.forEach((row, index) => {
+                const [date, description, account, category, status, fv, value] = row;
+                const numValue = parseFloat(value) || 0;
+                
+                // Debug log para as primeiras transações
+                if (index < 5) {
+                    console.log('Row', index, ':', {date, account, category, value, numValue});
+                }
+                
+                // Calcular patrimônio total (sempre usar saldos iniciais de 31/12/2024)
+                if (date === '31/12/2024') {
+                    totalAssets += numValue;
+                }
+
+                // Agrupar por conta (considerar todas as transações até a data final)
+                const parsedDate = parseDate(date);
+                const endDate = new Date(currentDateTo);
+                const isBeforeEndDate = parsedDate <= endDate;
+                
+                if (isBeforeEndDate) {
+                    if (!accounts[account]) {
+                        accounts[account] = 0;
+                    }
+                    accounts[account] += numValue;
+                }
+
+                // Filtrar por data para cálculos do período selecionado
+                const isInDateRange = isDateInRange(date, currentDateFrom, currentDateTo);
+                
+                if (isInDateRange) {
+                    // Calcular receitas e despesas do período selecionado
+                    if (category === 'Salário' || category === 'Rendimentos') {
+                        monthlyIncome += numValue;
+                    } else if (numValue < 0 && category !== 'Transferência' && category !== 'Investimentos') {
+                        monthlyExpenses += Math.abs(numValue);
+                    }
+
+                    // Agrupar gastos por categoria (apenas do período selecionado)
+                    if (numValue < 0 && category !== 'Transferência' && category !== 'Investimentos') {
+                        if (!categories[category]) {
+                            categories[category] = 0;
+                        }
+                        categories[category] += Math.abs(numValue);
+                    }
+                }
+
+                // Agrupar investimentos (considerar todas as transações até a data final)
+                if (accountTypes.investments.includes(account) && isBeforeEndDate) {
+                    if (!investments[account]) {
+                        investments[account] = 0;
+                    }
+                    investments[account] += numValue;
+                }
+            });
+
+            const monthlyBalance = monthlyIncome - monthlyExpenses;
+
+            console.log('Calculated metrics:', {
+                totalAssets,
+                monthlyIncome,
+                monthlyExpenses,
+                monthlyBalance,
+                categoriesCount: Object.keys(categories).length,
+                accountsCount: Object.keys(accounts).length
+            });
+
+            return {
+                totalAssets,
+                monthlyIncome,
+                monthlyExpenses,
+                monthlyBalance,
+                accounts,
+                investments,
+                categories,
+                accountTypes
+            };
+        }
+
+        function updateDashboard() {
+            const metrics = calculateMetrics();
+
+            // Atualizar resumo geral
+            document.getElementById('total-assets').textContent = formatCurrency(metrics.totalAssets);
+            document.getElementById('monthly-income').textContent = formatCurrency(metrics.monthlyIncome);
+            document.getElementById('monthly-expenses').textContent = formatCurrency(metrics.monthlyExpenses);
+            
+            const balanceElement = document.getElementById('monthly-balance');
+            balanceElement.textContent = formatCurrency(metrics.monthlyBalance);
+            balanceElement.className = `metric-value ${metrics.monthlyBalance >= 0 ? 'positive' : 'negative'}`;
+
+            // Atualizar lista de contas bancárias
+            const accountsList = document.getElementById('accounts-list');
+            accountsList.innerHTML = '';
+            
+            const bankingAccounts = Object.entries(metrics.accounts)
+                .filter(([account]) => metrics.accountTypes.banking.includes(account))
+                .sort(([,a], [,b]) => b - a);
+
+            bankingAccounts.forEach(([account, balance]) => {
+                if (Math.abs(balance) > 0.01) {
+                    const accountItem = document.createElement('div');
+                    accountItem.className = 'account-item';
+                    accountItem.innerHTML = `
+                        <span class="account-name">${account}</span>
+                        <span class="account-balance ${balance >= 0 ? 'positive' : 'negative'}">${formatCurrency(balance)}</span>
+                    `;
+                    accountsList.appendChild(accountItem);
+                }
+            });
+
+            // Atualizar investimentos
+            const totalInvestments = Object.values(metrics.investments).reduce((sum, val) => sum + val, 0);
+            document.getElementById('total-investments').textContent = formatCurrency(totalInvestments);
+
+            const investmentsList = document.getElementById('investments-list');
+            investmentsList.innerHTML = '';
+            
+            const sortedInvestments = Object.entries(metrics.investments)
+                .filter(([, value]) => Math.abs(value) > 0.01)
+                .sort(([,a], [,b]) => b - a);
+
+            sortedInvestments.slice(0, 5).forEach(([investment, value]) => {
+                const investmentItem = document.createElement('div');
+                investmentItem.className = 'metric';
+                investmentItem.innerHTML = `
+                    <span class="metric-label">${investment.replace('INV ', '').replace('VGBL ', '').replace('PGBL ', '')}</span>
+                    <span class="metric-value positive">${formatCurrency(value)}</span>
+                `;
+                investmentsList.appendChild(investmentItem);
+            });
+
+            // Atualizar transações recentes
+            const transactionsBody = document.getElementById('transactions-body');
+            transactionsBody.innerHTML = '';
+
+            const filteredTransactions = rawData
+                .filter(row => isDateInRange(row[0], currentDateFrom, currentDateTo))
+                .slice(-20)
+                .reverse();
+
+            if (filteredTransactions.length === 0) {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td colspan="5" style="text-align: center; padding: 20px; color: #4a5568;">
+                        Nenhuma transação encontrada para o período selecionado
+                    </td>
+                `;
+                transactionsBody.appendChild(tr);
+            } else {
+                filteredTransactions.forEach(row => {
+                    const [date, description, account, category, status, fv, value] = row;
+                    const numValue = parseFloat(value) || 0;
+                    
+                    const tr = document.createElement('tr');
+                    tr.innerHTML = `
+                        <td>${date}</td>
+                        <td>${description.length > 40 ? description.substring(0, 40) + '...' : description}</td>
+                        <td>${category}</td>
+                        <td>${account}</td>
+                        <td class="${numValue >= 0 ? 'positive' : 'negative'}">${formatCurrency(numValue)}</td>
+                    `;
+                    transactionsBody.appendChild(tr);
+                });
+            }
+
+            // Criar gráficos
+            createCharts(metrics);
+        }
+
+        function createCharts(metrics) {
+            // Destruir gráficos existentes
+            Object.values(currentCharts).forEach(chart => {
+                if (chart) chart.destroy();
+            });
+            currentCharts = {};
+
+            // Gráfico de Receitas vs Despesas
+            const ctx1 = document.getElementById('incomeExpenseChart').getContext('2d');
+            currentCharts.incomeExpense = new Chart(ctx1, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Receitas', 'Despesas', 'Saldo'],
+                    datasets: [{
+                        data: [metrics.monthlyIncome, metrics.monthlyExpenses, Math.max(0, metrics.monthlyBalance)],
+                        backgroundColor: ['#38a169', '#e53e3e', '#667eea'],
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom'
+                        }
+                    }
+                }
+            });
+
+            // Gráfico de Categorias de Gastos
+            const ctx2 = document.getElementById('categoriesChart').getContext('2d');
+            const sortedCategories = Object.entries(metrics.categories)
+                .sort(([,a], [,b]) => b - a)
+                .slice(0, 8);
+
+            if (sortedCategories.length > 0) {
+                currentCharts.categories = new Chart(ctx2, {
+                    type: 'bar',
+                    data: {
+                        labels: sortedCategories.map(([category]) => category.length > 12 ? category.substring(0, 12) + '...' : category),
+                        datasets: [{
+                            label: 'Gastos (R$)',
+                            data: sortedCategories.map(([,value]) => value),
+                            backgroundColor: '#667eea',
+                            borderRadius: 4
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: {
+                                display: false
+                            }
+                        },
+                        scales: {
+                            y: {
+                                beginAtZero: true,
+                                ticks: {
+                                    callback: function(value) {
+                                        return 'R$ ' + value.toLocaleString('pt-BR');
+                                    }
+                                }
+                            }
+                        }
+                    }
+                });
+            } else {
+                // Mostrar mensagem quando não há dados de categoria
+                ctx2.clearRect(0, 0, ctx2.canvas.width, ctx2.canvas.height);
+                ctx2.font = '16px Arial';
+                ctx2.fillStyle = '#4a5568';
+                ctx2.textAlign = 'center';
+                ctx2.fillText('Nenhum gasto por categoria no período', ctx2.canvas.width/2, ctx2.canvas.height/2);
+            }
+
+            // Gráfico de Distribuição do Patrimônio
+            const ctx3 = document.getElementById('assetsChart').getContext('2d');
+            
+            const bankingTotal = Object.entries(metrics.accounts)
+                .filter(([account]) => metrics.accountTypes.banking.includes(account))
+                .reduce((sum, [,value]) => sum + Math.max(0, value), 0);
+                
+            const benefitsTotal = Object.entries(metrics.accounts)
+                .filter(([account]) => metrics.accountTypes.benefits.includes(account))
+                .reduce((sum, [,value]) => sum + Math.max(0, value), 0);
+                
+            const investmentsTotal = Object.values(metrics.investments).reduce((sum, val) => sum + Math.max(0, val), 0);
+
+            currentCharts.assets = new Chart(ctx3, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Contas Bancárias', 'Benefícios', 'Investimentos'],
+                    datasets: [{
+                        data: [bankingTotal, benefitsTotal, investmentsTotal],
+                        backgroundColor: ['#667eea', '#764ba2', '#38a169'],
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom'
+                        }
+                    }
+                }
+            });
+        }
+
+        // Inicializar dashboard
+        document.addEventListener('DOMContentLoaded', function() {
+            setupDateFilters();
+            updateDashboard();
+        });
+
+        // Simular atualizações automáticas (em uma implementação real, isso viria da API do Google Sheets)
+        setInterval(() => {
+            // Aqui você faria uma chamada para a API do Google Sheets
+            console.log('Verificando atualizações...');
+        }, 30000); // Verifica a cada 30 segundos
+    </script>
+</body>
+</html>
